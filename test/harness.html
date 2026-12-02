@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timeline symbol - test harness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="../src/ext/sym-timeline.css">
+<style>
+    body { margin: 0; padding: 16px; font: 13px/1.4 Arial, sans-serif; background: #1b1f24; color: #e8e8e8; }
+    h1 { font-size: 16px; margin: 0 0 4px 0; }
+    p.note { margin: 0 0 12px 0; color: #9aa3ad; max-width: 900px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-bottom: 12px; }
+    .bar label { white-space: nowrap; }
+    .stage { display: inline-block; padding: 8px; border: 1px dashed #556; resize: both; overflow: hidden; width: 640px; height: 100px; min-width: 120px; min-height: 40px; }
+    /* mirrors how PI Vision sizes the symbol host */
+    #host { width: 100%; height: 100%; }
+    pre { background: #12151a; padding: 8px; max-width: 900px; overflow: auto; max-height: 240px; }
+</style>
+</head>
+<body>
+<h1>PI Vision Timeline symbol - test harness</h1>
+<p class="note">
+    Loads the real <code>src/ext/sym-timeline.js</code> against a stand-in for <code>window.PIVisualization</code> and feeds it
+    mock <code>TimeSeries</code> payloads. Drag the corner of the dashed box to test resizing. This does not replace testing in
+    PI Vision itself: the real data payload and query behaviour must be checked on your server.
+</p>
+
+<div class="bar">
+    <label>Scenario
+        <select id="scenario">
+            <option value="bool">Boolean running (carry-in)</option>
+            <option value="modes">Digital states (4 modes)</option>
+            <option value="numeric">Numeric ranges</option>
+            <option value="bad">Bad data and system states</option>
+            <option value="noevents">No events in range</option>
+            <option value="sparse">First event after range start (no carry-in)</option>
+            <option value="dense">Dense (500 flips)</option>
+        </select>
+    </label>
+    <label><input type="checkbox" id="payloadRange" checked> Payload has StartTime/EndTime</label>
+    <label><input type="checkbox" id="ShowAxis" checked> Axis</label>
+    <label><input type="checkbox" id="ShowGridlines"> Gridlines</label>
+    <label><input type="checkbox" id="ShowLegend"> Legend</label>
+    <label><input type="checkbox" id="ShowBlockLabels"> Block labels</label>
+    <label><input type="checkbox" id="ShowTooltip" checked> Cursor/tooltip</label>
+    <label><input type="checkbox" id="EnableZoom" checked> Zoom</label>
+    <label><input type="checkbox" id="BackfillFirstValue"> Backfill first value</label>
+    <label><input type="checkbox" id="QuestionableAsBad"> Questionable = bad</label>
+    <label>Time zone
+        <select id="TimeZone"><option value="local">local</option><option value="utc">UTC</option></select>
+    </label>
+</div>
+
+<div class="stage" id="stage"><div id="host"><div class="sym-timeline-root sym-timeline-noexpand"></div></div></div>
+
+<h3>Config (what PI Vision would save)</h3>
+<pre id="cfgdump"></pre>
+
+<script>
+/* ---- stand-in for the PI Vision runtime ---- */
+window.PIVisualization = {
+    deriveVisualizationFromBase: function () { },
+    symbolCatalog: { register: function (def) { window.__def = def; } },
+    Extensibility: { Enums: {
+        DatasourceBehaviors: { None: 0, Single: 1, Multiple: 2 },
+        DataQueryMode: { ModeEvents: 'ModeEvents', ModePlotValues: 'ModePlotValues', ModeMarkers: 'ModeMarkers' }
+    } }
+};
+</script>
+<script src="../src/ext/sym-timeline.js"></script>
+<script>
+(function () {
+    var def = window.__def;
+    var cfg = def.getDefaultConfig();
+    var scope = { config: cfg };
+    var host = document.getElementById('host');
+    var stage = document.getElementById('stage');
+    var vis = new def.visObjectType();
+    vis.init(scope, [host]);
+
+    var NOW = Date.now();
+    var END = Math.floor(NOW / 60000) * 60000;
+    var START = END - 24 * 3600000;
+    function at(minFromStart) { return new Date(START + minFromStart * 60000).toISOString(); }
+
+    var scenarios = {
+        bool: function () {
+            cfg.Rules = [
+                { Type: 'equals', Value: 'True', Min: null, Max: null, Color: '#2e9e44', Label: 'Running' },
+                { Type: 'equals', Value: 'False', Min: null, Max: null, Color: '#d03b3b', Label: 'Stopped' }];
+            return [['-120', 'True'], [95, 'False'], [190, 'True'], [780, 'False'], [840, 'True'], [1210, 'False'], [1300, 'True']];
+        },
+        modes: function () {
+            cfg.Rules = [
+                { Type: 'equals', Value: 'Idle', Min: null, Max: null, Color: '#5b6573', Label: 'Idle' },
+                { Type: 'equals', Value: 'Heating', Min: null, Max: null, Color: '#e0702f', Label: 'Heating' },
+                { Type: 'equals', Value: 'Hold', Min: null, Max: null, Color: '#e0c030', Label: 'Hold' },
+                { Type: 'equals', Value: 'Cooling', Min: null, Max: null, Color: '#3b82d0', Label: 'Cooling' }];
+            return [[-30, 'Idle'], [120, 'Heating'], [300, 'Hold'], [610, 'Cooling'], [900, 'Idle'], [1100, 'Heating']];
+        },
+        numeric: function () {
+            cfg.Rules = [
+                { Type: 'range', Min: null, Max: 40, Color: '#3b82d0', Label: '< 40' },
+                { Type: 'range', Min: 40, Max: 100, Color: '#2e9e44', Label: '40 - 100' },
+                { Type: 'range', Min: 100, Max: null, Color: '#d03b3b', Label: '>= 100' }];
+            return [[-10, '18'], [100, '47'], [250, '86'], [520, '121'], [700, '64'], [1000, '22']];
+        },
+        bad: function () {
+            scenarios.bool();
+            return [[-60, 'True'], [200, 'Bad Input'], [260, 'True'], [500, { Name: 'Shutdown', Value: 254, IsSystem: true }],
+                [560, 'False'], [900, 'True', { IsGood: false }], [940, 'True', { Questionable: true }], [1000, 'I/O Timeout'], [1100, 'True']];
+        },
+        noevents: function () { scenarios.bool(); return []; },
+        sparse: function () { scenarios.bool(); return [[300, 'True'], [700, 'False']]; },
+        dense: function () {
+            scenarios.bool();
+            var out = [];
+            for (var i = 0; i < 500; i++) { out.push([i * 2.8, i % 3 === 0 ? 'False' : 'True']); }
+            return out;
+        }
+    };
+
+    function push() {
+        var name = document.getElementById('scenario').value;
+        var rows = scenarios[name]();
+        var values = rows.map(function (r) {
+            var o = { Time: at(Number(r[0])), Value: r[1] };
+            if (r[2]) { for (var k in r[2]) { o[k] = r[2][k]; } }
+            return o;
+        });
+        var data = { Data: [{ Label: 'Demo.Tag', Path: 'pi:\\\\demo\\Demo.Tag', Values: values }] };
+        if (document.getElementById('payloadRange').checked) {
+            data.StartTime = new Date(START).toISOString();
+            data.EndTime = new Date(END).toISOString();
+        }
+        vis.onDataUpdate(data);
+        document.getElementById('cfgdump').textContent = JSON.stringify(cfg, null, 2);
+    }
+
+    function configChanged() {
+        var old = JSON.parse(JSON.stringify(cfg));
+        ['ShowAxis', 'ShowGridlines', 'ShowLegend', 'ShowBlockLabels', 'ShowTooltip', 'EnableZoom',
+            'BackfillFirstValue', 'QuestionableAsBad'].forEach(function (k) {
+            cfg[k] = document.getElementById(k).checked;
+        });
+        cfg.TimeZone = document.getElementById('TimeZone').value;
+        old.ShowAxis = !cfg.ShowAxis; // make sure the symbol sees a change
+        vis.onConfigChange(cfg, old);
+        document.getElementById('cfgdump').textContent = JSON.stringify(cfg, null, 2);
+    }
+
+    document.getElementById('scenario').addEventListener('change', push);
+    document.getElementById('payloadRange').addEventListener('change', push);
+    ['ShowAxis', 'ShowGridlines', 'ShowLegend', 'ShowBlockLabels', 'ShowTooltip', 'EnableZoom',
+        'BackfillFirstValue', 'QuestionableAsBad', 'TimeZone'].forEach(function (id) {
+        document.getElementById(id).addEventListener('change', function () { configChanged(); push(); });
+    });
+
+    if (window.ResizeObserver) {
+        new ResizeObserver(function () {
+            var r = host.getBoundingClientRect();
+            vis.onResize(r.width, r.height);
+        }).observe(host);
+    }
+    configChanged();
+    push();
+})();
+</script>
+</body>
+</html>

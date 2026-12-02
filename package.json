@@ -1,0 +1,14 @@
+{
+  "name": "pi-vision-timeline-symbol",
+  "version": "1.0.0",
+  "description": "State Timeline custom symbol for AVEVA PI Vision (extensibility framework)",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node test/es5-check.js && node test/core.test.js && node test/dom.test.js"
+  },
+  "devDependencies": {
+    "acorn": "^8.11.0",
+    "jsdom": "^24.0.0"
+  }
+}

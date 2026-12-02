@@ -1,0 +1,120 @@
+/* sym-timeline.css - styles for the PI Vision Timeline symbol (MIT) */
+
+.sym-timeline-root {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+}
+
+.sym-timeline-svg {
+    display: block;
+    touch-action: none;
+}
+
+.sym-timeline-svg text {
+    font-family: inherit;
+}
+
+.sym-timeline-reset {
+    display: none;
+    position: absolute;
+    top: 3px;
+    right: 8px;
+    padding: 1px 6px;
+    font-size: 11px;
+    line-height: 16px;
+    color: #fff;
+    background: rgba(40, 40, 40, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+.sym-timeline-reset:hover {
+    background: rgba(70, 70, 70, 0.95);
+}
+
+/* Tooltip is attached to document.body so it is never clipped by the symbol bounds */
+.sym-timeline-tooltip {
+    display: none;
+    position: fixed;
+    z-index: 100000;
+    max-width: 320px;
+    padding: 5px 8px;
+    font-size: 12px;
+    line-height: 16px;
+    color: #fff;
+    background: rgba(30, 30, 30, 0.95);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 3px;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.sym-timeline-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+.sym-timeline-tooltip-label {
+    opacity: 0.75;
+}
+
+/* ---- format pane ---- */
+.sym-timeline-cfg {
+    padding: 8px 12px;
+}
+
+.sym-timeline-cfg-heading {
+    margin: 12px 0 4px 0;
+    font-weight: bold;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.5);
+}
+
+.sym-timeline-cfg-hint {
+    margin-bottom: 6px;
+    font-size: 11px;
+    opacity: 0.75;
+}
+
+.sym-timeline-cfg-rule {
+    margin-bottom: 8px;
+    padding: 6px;
+    border: 1px solid rgba(128, 128, 128, 0.4);
+    border-radius: 3px;
+}
+
+.sym-timeline-cfg-row {
+    display: block;
+    margin: 3px 0;
+}
+
+.sym-timeline-cfg-row label.sym-timeline-cfg-name {
+    display: inline-block;
+    min-width: 70px;
+}
+
+.sym-timeline-cfg-row input[type="text"],
+.sym-timeline-cfg-row input[type="number"] {
+    width: 110px;
+}
+
+.sym-timeline-cfg-row input[type="color"] {
+    width: 34px;
+    height: 22px;
+    padding: 0;
+    vertical-align: middle;
+}
+
+.sym-timeline-cfg-check {
+    display: block;
+    margin: 3px 0;
+}

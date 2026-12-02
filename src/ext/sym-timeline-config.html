@@ -1,0 +1,119 @@
+<div class="c-side-pane t-toolbar">
+    <span style="color:#fff; margin-left:15px">{{::def.configure.title}}</span>
+</div>
+
+<div class="c-config-content sym-timeline-cfg">
+
+    <!-- ===== State colours ===== -->
+    <div class="sym-timeline-cfg-heading">{{::def.configure.rulesHeading}}</div>
+    <div class="sym-timeline-cfg-hint">{{::def.configure.rulesHint}}</div>
+
+    <div class="sym-timeline-cfg-rule" ng-repeat="rule in config.Rules track by $index">
+        <div class="sym-timeline-cfg-row">
+            <input type="color" ng-model="rule.Color" title="Colour">
+            <select ng-model="rule.Type">
+                <option value="equals">Equals</option>
+                <option value="range">Numeric range</option>
+            </select>
+            <button type="button" ng-click="def.configure.moveRule(config, $index, -1)" ng-disabled="$first" title="Move up">&#9650;</button>
+            <button type="button" ng-click="def.configure.moveRule(config, $index, 1)" ng-disabled="$last" title="Move down">&#9660;</button>
+            <button type="button" ng-click="def.configure.removeRule(config, $index)" title="Remove rule">&#10005;</button>
+        </div>
+        <div class="sym-timeline-cfg-row" ng-if="rule.Type !== 'range'">
+            <label class="sym-timeline-cfg-name">Value</label>
+            <input type="text" ng-model="rule.Value">
+        </div>
+        <div class="sym-timeline-cfg-row" ng-if="rule.Type === 'range'">
+            <label class="sym-timeline-cfg-name">From (&ge;)</label>
+            <input type="number" ng-model="rule.Min">
+        </div>
+        <div class="sym-timeline-cfg-row" ng-if="rule.Type === 'range'">
+            <label class="sym-timeline-cfg-name">To (&lt;)</label>
+            <input type="number" ng-model="rule.Max">
+        </div>
+        <div class="sym-timeline-cfg-row">
+            <label class="sym-timeline-cfg-name">Label</label>
+            <input type="text" ng-model="rule.Label">
+        </div>
+    </div>
+    <button type="button" ng-click="def.configure.addRule(config)">Add state</button>
+
+    <!-- ===== Bad data and unmapped values ===== -->
+    <div class="sym-timeline-cfg-heading">Bad data and other values</div>
+    <div class="sym-timeline-cfg-row">
+        <input type="color" ng-model="config.BadColor" title="Bad data colour">
+        <label class="sym-timeline-cfg-name">Bad data</label>
+        <input type="text" ng-model="config.BadLabel">
+    </div>
+    <div class="sym-timeline-cfg-row">
+        <input type="color" ng-model="config.UnmappedColor" title="Unmapped value colour">
+        <label class="sym-timeline-cfg-name">Other values</label>
+        <input type="text" ng-model="config.UnmappedLabel">
+    </div>
+    <div class="sym-timeline-cfg-row">
+        <label class="sym-timeline-cfg-name">Bad states</label>
+        <input type="text" ng-model="config.BadStateNames" title="Comma separated state names treated as bad data">
+    </div>
+    <label class="sym-timeline-cfg-check">
+        <input type="checkbox" ng-model="config.QuestionableAsBad"> Treat questionable values as bad data
+    </label>
+
+    <!-- ===== Display ===== -->
+    <div class="sym-timeline-cfg-heading">Display</div>
+    <label class="sym-timeline-cfg-check"><input type="checkbox" ng-model="config.ShowAxis"> Show time axis</label>
+    <label class="sym-timeline-cfg-check"><input type="checkbox" ng-model="config.ShowGridlines"> Show gridlines</label>
+    <label class="sym-timeline-cfg-check"><input type="checkbox" ng-model="config.ShowLegend"> Show legend</label>
+    <label class="sym-timeline-cfg-check"><input type="checkbox" ng-model="config.ShowBlockLabels"> Show labels inside blocks</label>
+    <label class="sym-timeline-cfg-check"><input type="checkbox" ng-model="config.ShowTooltip"> Show cursor and tooltip</label>
+    <label class="sym-timeline-cfg-check"><input type="checkbox" ng-model="config.EnableZoom"> Enable zoom (drag, wheel, shift+drag to pan)</label>
+    <div class="sym-timeline-cfg-row">
+        <label class="sym-timeline-cfg-name">Time zone</label>
+        <select ng-model="config.TimeZone">
+            <option value="local">Browser local time</option>
+            <option value="utc">UTC</option>
+        </select>
+    </div>
+
+    <!-- ===== Format ===== -->
+    <div class="sym-timeline-cfg-heading">Format</div>
+    <div class="sym-timeline-cfg-row">
+        <label class="sym-timeline-cfg-name">Text size</label>
+        <input type="number" min="6" max="48" ng-model="config.FormatOptions.TextSize">
+    </div>
+    <div class="sym-timeline-cfg-row">
+        <label class="sym-timeline-cfg-name">Text colour</label>
+        <input type="color" ng-model="config.FormatOptions.TextColor">
+        <button type="button" ng-click="config.FormatOptions.TextColor = null">Default</button>
+    </div>
+    <div class="sym-timeline-cfg-row">
+        <label class="sym-timeline-cfg-name">Background</label>
+        <input type="color" ng-model="config.FormatOptions.BackgroundColor">
+        <button type="button" ng-click="config.FormatOptions.BackgroundColor = 'rgba(0,0,0,0)'">Transparent</button>
+    </div>
+    <div class="sym-timeline-cfg-row">
+        <label class="sym-timeline-cfg-name">Border colour</label>
+        <input type="color" ng-model="config.FormatOptions.LineColor">
+        <button type="button" ng-click="config.FormatOptions.LineColor = null">Default</button>
+    </div>
+    <div class="sym-timeline-cfg-row">
+        <label class="sym-timeline-cfg-name">Border width</label>
+        <input type="number" min="0" max="10" ng-model="config.FormatOptions.LineWidth">
+    </div>
+
+    <!-- ===== Data ===== -->
+    <div class="sym-timeline-cfg-heading">Data</div>
+    <div class="sym-timeline-cfg-row" ng-if="def.configure.queryModes.length">
+        <label class="sym-timeline-cfg-name">Query mode</label>
+        <select ng-model="config.DataQueryMode" ng-options="m.value as m.label for m in def.configure.queryModes"></select>
+    </div>
+    <div class="sym-timeline-cfg-row">
+        <label class="sym-timeline-cfg-name">Plot intervals</label>
+        <input type="number" min="10" max="5000" ng-model="config.Intervals" title="Used with the plot values query mode">
+    </div>
+    <label class="sym-timeline-cfg-check">
+        <input type="checkbox" ng-model="config.BackfillFirstValue"> Extend the first value back to the start of the range
+    </label>
+    <label class="sym-timeline-cfg-check">
+        <input type="checkbox" ng-model="config.DebugLog"> Log the raw data payload to the browser console
+    </label>
+</div>
