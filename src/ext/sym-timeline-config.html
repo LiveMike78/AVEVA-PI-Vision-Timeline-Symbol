@@ -4,39 +4,76 @@
 
 <div class="c-config-content sym-timeline-cfg">
 
-    <!-- ===== State colours ===== -->
-    <div class="sym-timeline-cfg-heading">{{::def.configure.rulesHeading}}</div>
-    <div class="sym-timeline-cfg-hint">{{::def.configure.rulesHint}}</div>
-
-    <div class="sym-timeline-cfg-rule" ng-repeat="rule in config.Rules track by $index">
-        <div class="sym-timeline-cfg-row">
-            <input type="color" ng-model="rule.Color" title="Colour">
-            <select ng-model="rule.Type">
-                <option value="equals">Equals</option>
-                <option value="range">Numeric range</option>
-            </select>
-            <button type="button" ng-click="def.configure.moveRule(config, $index, -1)" ng-disabled="$first" title="Move up">&#9650;</button>
-            <button type="button" ng-click="def.configure.moveRule(config, $index, 1)" ng-disabled="$last" title="Move down">&#9660;</button>
-            <button type="button" ng-click="def.configure.removeRule(config, $index)" title="Remove rule">&#10005;</button>
-        </div>
-        <div class="sym-timeline-cfg-row" ng-if="rule.Type !== 'range'">
-            <label class="sym-timeline-cfg-name">Value</label>
-            <input type="text" ng-model="rule.Value">
-        </div>
-        <div class="sym-timeline-cfg-row" ng-if="rule.Type === 'range'">
-            <label class="sym-timeline-cfg-name">From (&ge;)</label>
-            <input type="number" ng-model="rule.Min">
-        </div>
-        <div class="sym-timeline-cfg-row" ng-if="rule.Type === 'range'">
-            <label class="sym-timeline-cfg-name">To (&lt;)</label>
-            <input type="number" ng-model="rule.Max">
-        </div>
-        <div class="sym-timeline-cfg-row">
-            <label class="sym-timeline-cfg-name">Label</label>
-            <input type="text" ng-model="rule.Label">
-        </div>
+    <!-- ===== Colour mode ===== -->
+    <div class="sym-timeline-cfg-heading">Colour mode</div>
+    <div class="sym-timeline-cfg-row">
+        <select ng-model="config.ColorMode">
+            <option value="rules">Bands (state and range rules)</option>
+            <option value="gradient">Gradient (two colours)</option>
+        </select>
     </div>
-    <button type="button" ng-click="def.configure.addRule(config)">Add state</button>
+
+    <!-- ===== Bands ===== -->
+    <div ng-if="config.ColorMode !== 'gradient'">
+        <!-- ===== State colours ===== -->
+        <div class="sym-timeline-cfg-heading">{{::def.configure.rulesHeading}}</div>
+        <div class="sym-timeline-cfg-hint">{{::def.configure.rulesHint}}</div>
+
+        <div class="sym-timeline-cfg-rule" ng-repeat="rule in config.Rules track by $index">
+            <div class="sym-timeline-cfg-row">
+                <input type="color" ng-model="rule.Color" title="Colour">
+                <select ng-model="rule.Type">
+                    <option value="equals">Equals</option>
+                    <option value="range">Numeric range</option>
+                </select>
+                <button type="button" ng-click="def.configure.moveRule(config, $index, -1)" ng-disabled="$first" title="Move up">&#9650;</button>
+                <button type="button" ng-click="def.configure.moveRule(config, $index, 1)" ng-disabled="$last" title="Move down">&#9660;</button>
+                <button type="button" ng-click="def.configure.removeRule(config, $index)" title="Remove rule">&#10005;</button>
+            </div>
+            <div class="sym-timeline-cfg-row" ng-if="rule.Type !== 'range'">
+                <label class="sym-timeline-cfg-name">Value</label>
+                <input type="text" ng-model="rule.Value">
+            </div>
+            <div class="sym-timeline-cfg-row" ng-if="rule.Type === 'range'">
+                <label class="sym-timeline-cfg-name">From (&ge;)</label>
+                <input type="number" ng-model="rule.Min">
+            </div>
+            <div class="sym-timeline-cfg-row" ng-if="rule.Type === 'range'">
+                <label class="sym-timeline-cfg-name">To (&lt;)</label>
+                <input type="number" ng-model="rule.Max">
+            </div>
+            <div class="sym-timeline-cfg-row">
+                <label class="sym-timeline-cfg-name">Label</label>
+                <input type="text" ng-model="rule.Label">
+            </div>
+        </div>
+        <button type="button" ng-click="def.configure.addRule(config)">Add state</button>
+    </div>
+
+    <!-- ===== Gradient ===== -->
+    <div ng-if="config.ColorMode === 'gradient'">
+        <div class="sym-timeline-cfg-heading">Gradient</div>
+        <div class="sym-timeline-cfg-hint">
+            Numeric values are coloured from the low colour at the lower limit to the high colour at the upper limit.
+            Values outside the limits use the end colours.
+        </div>
+        <div class="sym-timeline-cfg-row">
+            <input type="color" ng-model="config.GradientLowColor" title="Low colour">
+            <label class="sym-timeline-cfg-name">Low colour at</label>
+            <input type="number" ng-model="config.GradientMin">
+        </div>
+        <div class="sym-timeline-cfg-row">
+            <input type="color" ng-model="config.GradientHighColor" title="High colour">
+            <label class="sym-timeline-cfg-name">High colour at</label>
+            <input type="number" ng-model="config.GradientMax">
+        </div>
+        <div class="sym-timeline-cfg-hint" ng-if="config.GradientMax <= config.GradientMin">
+            The upper limit must be greater than the lower limit.
+        </div>
+        <label class="sym-timeline-cfg-check">
+            <input type="checkbox" ng-model="config.GradientSmooth"> Blend smoothly between values (off = hold each value's colour)
+        </label>
+    </div>
 
     <!-- ===== Bad data and unmapped values ===== -->
     <div class="sym-timeline-cfg-heading">Bad data and other values</div>

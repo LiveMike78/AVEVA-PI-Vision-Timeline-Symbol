@@ -16,9 +16,30 @@ you define. The x-axis shows time.
 
 The symbol follows the display's time range and refresh, like a trend.
 
-## 3. Defining state colours
+## 3. Choosing how values are coloured
 
-Right-click the symbol in layout mode and choose **Format Timeline**.
+Right-click the symbol in layout mode and choose **Format Timeline**. At the top, **Colour mode** has two choices:
+
+- **Bands (state and range rules):** each value falls into a discrete band with its own colour. Use this for
+  booleans, digital states, strings, and numbers grouped into ranges.
+- **Gradient (two colours):** numeric values are coloured along a gradient between two colours.
+
+### Gradient mode
+
+| Setting | Meaning |
+| --- | --- |
+| **Low colour at** | The colour and the value where the gradient starts (for example blue at 0). |
+| **High colour at** | The colour and the value where the gradient ends (for example red at 120). |
+| **Blend smoothly between values** | On (default): the colour blends from one sample to the next, like a heat strip, and the left edge uses the value interpolated at the start of the range. Off: each value's colour holds until the next event, like the bands mode. |
+
+- Values at or below the lower limit use the low colour, and values at or above the upper limit use the high colour.
+- Limits are entered by hand. The symbol does not read ranges from AF or the PI point, and there is no autorange.
+- Non-numeric values use the **Other values** colour. Bad data, system states and gaps use the bad-data colour,
+  as in bands mode, and the blend stops at them.
+- With the legend on, a colour bar shows the two colours with their limit values. The tooltip shows the
+  (interpolated) value at the cursor.
+
+### Bands mode
 
 ### State rules
 
@@ -48,9 +69,10 @@ Each rule has a colour, a type, a label, and either a value or a range.
 1. Event has bad quality (error) -> bad data colour.
 2. Questionable flag and the option above is on -> bad data colour.
 3. Empty value -> bad data colour.
-4. First rule that matches -> that rule's colour.
+4. *Bands mode:* first rule that matches -> that rule's colour. *Gradient mode:* skipped.
 5. A system state or a name in *Bad states* -> bad data colour.
-6. Anything else -> *Other values* colour.
+6. *Gradient mode:* a number -> its gradient colour.
+7. Anything else -> *Other values* colour.
 
 ### How time is turned into blocks
 
@@ -61,6 +83,8 @@ Each rule has a colour, a type, a label, and either a value or a range.
   Turn on **Extend the first value back to the start of the range** to paint that gap with the first
   event's colour instead.
 - If the tag has no events at all, the whole bar is bad-data coloured.
+- In gradient mode with blending, the colour at any moment comes from the value interpolated between the
+  surrounding events; the last event's value holds to the end of the range.
 
 ## 4. Display options
 
@@ -68,7 +92,7 @@ Each rule has a colour, a type, a label, and either a value or a range.
 | --- | --- | --- |
 | Show time axis | on | Time labels under the bar. |
 | Show gridlines | off | Vertical lines at each tick across the bar. |
-| Show legend | off | Swatch and label for each rule and for bad data. Other values appear only when present. |
+| Show legend | off | Bands: swatch and label for each rule and for bad data. Gradient: a colour bar with the limits, plus bad data. Other values appear only when present. |
 | Show labels inside blocks | off | Label text centred in blocks wide enough to hold it. |
 | Show cursor and tooltip | on | Cursor line and tooltip while hovering. |
 | Enable zoom | on | Drag, wheel and pan (see below). |
@@ -114,7 +138,8 @@ Touch screens support tap (pin) and drag (zoom); there is no wheel.
 | Whole bar is grey ("No data") | The tag returned no events, or an error. Check the tag and your permissions; open the console log option. |
 | Left edge is grey but data exists later | The data has no value from before the range start. Try query mode *Plot values*, or enable *Extend the first value back*. |
 | Last block ends early | The payload has no range end and the last event time is used instead. Capture the payload with the console option and see DEVELOPMENT.md. |
-| A state shows as "Other" | The rule text does not match the state name PI Vision returns. Check spelling or use the tooltip *Value* line. |
+| A state shows as "Other" | Bands mode: the rule text does not match the state name PI Vision returns. Check spelling or use the tooltip *Value* line. Gradient mode: the value is not a number. |
+| Gradient is all one colour | The limits do not match the tag's range, or the upper limit is not greater than the lower limit. |
 | Short pulses are missing | Increase *Plot intervals* or use *Archived events*. |
 | Times look an hour out | Switch *Time zone* between local and UTC to match your display. |
 | Double-click opens the popup trend | Report it with your PI Vision version; the symbol asks PI Vision not to expand on double-click. |

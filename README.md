@@ -16,8 +16,11 @@ false. Bad data is shown in a colour you choose.
 
 - One data item per symbol (PI point or AF attribute); the code is organised around a lane list so stacked
   lanes can be added later.
-- Colour rules in the symbol's own format pane: **equals** (digital/string/boolean) and **numeric range**
-  rules, first match wins, plus colours for bad data and for values no rule covers.
+- Two colour modes, chosen in the symbol's own format pane:
+  - **Bands:** **equals** (digital/string/boolean) and **numeric range** rules, first match wins.
+  - **Gradient:** pick a low and a high colour and set the lower and upper limits; each value is coloured
+    between the two (for example blue for cold to red for hot), optionally blended smoothly between samples.
+  - Both modes have colours for bad data and for values that cannot be coloured.
 - Step-hold semantics: the last value before the start of the range sets the first block, and each state
   holds until the next event.
 - Time axis with adaptive ticks, optional gridlines, legend, labels inside blocks; local or UTC time.
@@ -50,7 +53,8 @@ No `CspCustomPolicy` change is needed: the symbol makes no requests to other ori
 1. Open a display, find a PI point or AF attribute in the Search pane and drag it onto the display.
 2. Choose the **Timeline** symbol.
 3. Right-click the symbol in layout mode and choose **Format Timeline**.
-4. Define your states (value or range, colour, label) and the bad-data colour.
+4. Choose a **Colour mode**. For *Bands*, define your states (value or range, colour, label). For *Gradient*, pick the
+   low and high colours and set the two limits. Then set the bad-data colour.
 
 See the [user guide](docs/USER-GUIDE.md) for all options.
 
@@ -58,7 +62,9 @@ See the [user guide](docs/USER-GUIDE.md) for all options.
 
 The extensibility framework does not allow symbols to change the display's time range or interact with other
 symbols. So zoom and the cursor work **inside the symbol only**: zoom never moves the time bar and the
-cursor does not sync with trends. Zooming only goes as deep as the data PI Vision already fetched for the
+cursor does not sync with trends. Gradient limits are set by hand in the format pane; the symbol does not read
+AF or PI point ranges or AF limit traits, because that would need PI Web API access that the supported
+framework does not provide for this symbol. Zooming only goes as deep as the data PI Vision already fetched for the
 display's time range.
 
 ## Status

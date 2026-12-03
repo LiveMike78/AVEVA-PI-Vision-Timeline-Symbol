@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 - 2026-12-03
+
+- New **Colour mode** setting: *Bands* (the existing state and range rules) or *Gradient*.
+- Gradient mode: low and high colour, manually set lower and upper limits, values outside the limits take the end colours.
+- Gradient blending: smooth by default (colour is blended between samples, including at the left edge using the
+  value interpolated between the carried-in event and the next), or step hold.
+- Legend shows a colour bar with the limits in gradient mode; tooltip shows the interpolated value at the cursor.
+- Non-numeric values use the "Other values" colour, and bad data, "No data" gaps and back-fill work as in bands mode.
+- Unchanged by design: zoom and cursor stay local to the symbol (the framework does not allow time range control).
+
 ## 1.0.0 - 2026-12-02
 
 Initial release.

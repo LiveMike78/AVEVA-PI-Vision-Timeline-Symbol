@@ -26,6 +26,7 @@
         60000, 120000, 300000, 600000, 900000, 1800000, 3600000, 7200000, 10800000,
         21600000, 43200000, DAY, 2 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 91 * DAY, 365 * DAY];
     var DEFAULT_BAD_STATES = 'Bad Input,Bad Quality,I/O Timeout,Calc Failed,Shutdown,Configure,Pt Created,No Data,Error,Scan Off';
+    var instanceCounter = 0;
     var RULE_PALETTE = ['#2e9e44', '#d03b3b', '#e0a030', '#3b82d0', '#9b59b6', '#16a5a5', '#c0709a', '#8a8a8a'];
 
     // ------------------------------------------------------------------
@@ -66,6 +67,11 @@
             return isFinite(n) ? n : null;
         }
         return null;
+    }
+
+    function numOr(v, d) {
+        var n = toNumber(v);
+        return n === null ? d : n;
     }
 
     function norm(v) {
@@ -260,7 +266,13 @@
             unmappedColor: opt(cfg, 'UnmappedColor', '#4f6d8f'),
             unmappedLabel: opt(cfg, 'UnmappedLabel', 'Other'),
             questionableAsBad: !!opt(cfg, 'QuestionableAsBad', false),
-            backfill: !!opt(cfg, 'BackfillFirstValue', false)
+            backfill: !!opt(cfg, 'BackfillFirstValue', false),
+            colorMode: opt(cfg, 'ColorMode', 'rules') === 'gradient' ? 'gradient' : 'rules',
+            gradLow: opt(cfg, 'GradientLowColor', '#2f6fdb'),
+            gradHigh: opt(cfg, 'GradientHighColor', '#e0332b'),
+            gradMin: numOr(opt(cfg, 'GradientMin', 0), 0),
+            gradMax: numOr(opt(cfg, 'GradientMax', 100), 100),
+            gradSmooth: !!opt(cfg, 'GradientSmooth', true)
         };
     }
 
@@ -307,6 +319,15 @@
         }
         if (d.empty) {
             return { kind: 'bad', rule: -1, text: '' };
+        }
+        if (st.colorMode === 'gradient') {
+            if (d.isSystem || st.badNames[norm(d.text)]) {
+                return { kind: 'bad', rule: -1, text: d.text };
+            }
+            if (d.num !== null) {
+                return { kind: 'gradient', rule: -1, text: d.text, num: d.num };
+            }
+            return { kind: 'unmapped', rule: -1, text: d.text };
         }
         var i;
         for (i = 0; i < st.rules.length; i++) {
@@ -363,40 +384,80 @@
         return out;
     }
 
-    function makeSegment(start, end, cls, st) {
-        var color;
-        var label;
-        if (cls.kind === 'rule') {
-            color = st.rules[cls.rule].Color;
-            label = ruleLabel(st.rules[cls.rule]);
-        } else if (cls.kind === 'bad') {
-            color = st.badColor;
-            label = st.badLabel;
-        } else if (cls.kind === 'nodata') {
-            color = st.badColor;
-            label = st.noDataLabel;
-        } else {
-            color = st.unmappedColor;
-            label = st.unmappedLabel;
+    function toHex(n) {
+        var h = Math.round(clamp(n, 0, 255)).toString(16);
+        return h.length < 2 ? '0' + h : h;
+    }
+
+    // Two-colour gradient: low colour at GradientMin, high colour at GradientMax, clamped outside.
+    function gradientColor(st, v) {
+        var lo = parseColor(st.gradLow);
+        var hi = parseColor(st.gradHigh);
+        if (!lo || !hi) {
+            return st.gradLow || '#808080';
         }
-        return { start: start, end: end, kind: cls.kind, rule: cls.rule, text: cls.text, color: color, label: label };
+        var f = st.gradMax > st.gradMin ? clamp((v - st.gradMin) / (st.gradMax - st.gradMin), 0, 1) : 0;
+        return '#' + toHex(lo.r + (hi.r - lo.r) * f) + toHex(lo.g + (hi.g - lo.g) * f) + toHex(lo.b + (hi.b - lo.b) * f);
+    }
+
+    function fmtNum(v) {
+        if (typeof v !== 'number' || !isFinite(v)) {
+            return '';
+        }
+        return String(parseFloat(v.toPrecision(6)));
+    }
+
+    function segmentValueAt(seg, t) {
+        if (seg.v0 === seg.v1 || seg.end <= seg.start) {
+            return seg.v0;
+        }
+        return seg.v0 + (seg.v1 - seg.v0) * clamp((t - seg.start) / (seg.end - seg.start), 0, 1);
+    }
+
+    function makeSegment(start, end, cls, st, v0, v1) {
+        var seg = { start: start, end: end, kind: cls.kind, rule: cls.rule, text: cls.text };
+        if (cls.kind === 'rule') {
+            seg.color = st.rules[cls.rule].Color;
+            seg.label = ruleLabel(st.rules[cls.rule]);
+        } else if (cls.kind === 'gradient') {
+            seg.v0 = v0;
+            seg.v1 = v1;
+            seg.c0 = gradientColor(st, v0);
+            seg.c1 = gradientColor(st, v1);
+            seg.color = seg.c0;
+            seg.label = cls.text;
+        } else if (cls.kind === 'bad') {
+            seg.color = st.badColor;
+            seg.label = st.badLabel;
+        } else if (cls.kind === 'nodata') {
+            seg.color = st.badColor;
+            seg.label = st.noDataLabel;
+        } else {
+            seg.color = st.unmappedColor;
+            seg.label = st.unmappedLabel;
+        }
+        return seg;
     }
 
     // Step-hold timeline: each event's state holds until the next event.
     // The state at rangeStart is the last event at or before it (carry-in).
+    // In gradient mode with blending on, the value is interpolated between events instead
+    // (including at rangeStart, between the carried-in event and the next one).
     function buildSegments(events, rangeStart, rangeEnd, st, itemBad) {
         var segs = [];
+        var smooth = st.colorMode === 'gradient' && st.gradSmooth;
 
-        function push(start, end, cls) {
+        function push(start, end, cls, v0, v1) {
             if (end <= start) {
                 return;
             }
             var prev = segs.length ? segs[segs.length - 1] : null;
-            if (prev && prev.kind === cls.kind && prev.rule === cls.rule && prev.text === cls.text && prev.end === start) {
+            if (prev && prev.end === start && prev.kind === cls.kind && prev.rule === cls.rule && prev.text === cls.text &&
+                (cls.kind !== 'gradient' || (prev.v0 === prev.v1 && v0 === v1 && prev.v0 === v0))) {
                 prev.end = end;
                 return;
             }
-            segs.push(makeSegment(start, end, cls, st));
+            segs.push(makeSegment(start, end, cls, st, v0, v1));
         }
 
         var carry = null;
@@ -414,13 +475,31 @@
         if (!lead && inRange.length && st.backfill) {
             lead = inRange[0];
         }
+        var chain = [];
         if (lead) {
-            push(rangeStart, firstT, lead.cls);
+            chain.push({ t: rangeStart, srcT: lead.t, cls: lead.cls });
         } else if (firstT > rangeStart) {
             push(rangeStart, firstT, { kind: itemBad ? 'bad' : 'nodata', rule: -1, text: '' });
         }
         for (i = 0; i < inRange.length; i++) {
-            push(inRange[i].t, i + 1 < inRange.length ? inRange[i + 1].t : rangeEnd, inRange[i].cls);
+            chain.push({ t: inRange[i].t, srcT: inRange[i].t, cls: inRange[i].cls });
+        }
+        for (i = 0; i < chain.length; i++) {
+            var c = chain[i];
+            var next = i + 1 < chain.length ? chain[i + 1] : null;
+            var end = next ? next.t : rangeEnd;
+            if (c.cls.kind === 'gradient') {
+                var v0 = c.cls.num;
+                var v1 = c.cls.num;
+                if (smooth && next && next.cls.kind === 'gradient' && next.srcT > c.srcT) {
+                    var span = next.srcT - c.srcT;
+                    v0 = c.cls.num + (next.cls.num - c.cls.num) * ((c.t - c.srcT) / span);
+                    v1 = next.cls.num;
+                }
+                push(c.t, end, c.cls, v0, v1);
+            } else {
+                push(c.t, end, c.cls);
+            }
         }
         return segs;
     }
@@ -468,7 +547,10 @@
         fmtDateTime: fmtDateTime,
         ruleLabel: ruleLabel,
         contrastText: contrastText,
-        parseTime: parseTime
+        parseTime: parseTime,
+        gradientColor: gradientColor,
+        segmentValueAt: segmentValueAt,
+        fmtNum: fmtNum
     };
 
     // ------------------------------------------------------------------
@@ -526,6 +608,7 @@
             hover: null,
             logCount: 0
         };
+        var uid = 'symtl' + (++instanceCounter);
         var layout = { w: 0, h: 0, x0: 0, x1: 0, top: 0, bottom: 0, vs: 0, ve: 1 };
         var drag = null;
         var currentConfig = null;
@@ -673,8 +756,17 @@
         function layoutLegend(settings, fs, maxW, hasOther) {
             var entries = [];
             var i;
-            for (i = 0; i < settings.rules.length; i++) {
-                entries.push({ color: settings.rules[i].Color, label: ruleLabel(settings.rules[i]) });
+            if (settings.colorMode === 'gradient') {
+                var minT = fmtNum(settings.gradMin);
+                var maxT = fmtNum(settings.gradMax);
+                entries.push({
+                    gradient: true, minText: minT, maxText: maxT, barW: 90,
+                    fixedW: (minT.length + maxT.length) * fs * 0.6 + 90 + 12 + 14
+                });
+            } else {
+                for (i = 0; i < settings.rules.length; i++) {
+                    entries.push({ color: settings.rules[i].Color, label: ruleLabel(settings.rules[i]) });
+                }
             }
             entries.push({ color: settings.badColor, label: settings.badLabel });
             if (hasOther) {
@@ -683,7 +775,7 @@
             var rows = 1;
             var x = 0;
             for (i = 0; i < entries.length; i++) {
-                var w = fs + 4 + String(entries[i].label).length * fs * 0.6 + 14;
+                var w = entries[i].gradient ? entries[i].fixedW : fs + 4 + String(entries[i].label).length * fs * 0.6 + 14;
                 if (x > 0 && x + w > maxW) {
                     rows++;
                     x = 0;
@@ -749,6 +841,8 @@
 
             el('rect', { x: 0, y: 0, width: W, height: H, fill: bg }, svg);
 
+            var defs = el('defs', {}, svg);
+
             // blocks
             var blocks = el('g', { 'shape-rendering': 'crispEdges' }, svg);
             var labelsG = el('g', { 'font-size': fs }, svg);
@@ -759,8 +853,18 @@
                 }
                 var xa = xOf(Math.max(sg.start, layout.vs));
                 var xb = xOf(Math.min(sg.end, layout.ve));
-                el('rect', { x: xa, y: barTop, width: Math.max(xb - xa, 0.5), height: barH, fill: sg.color }, blocks);
-                if (showLabels && sg.label) {
+                var fill = sg.color;
+                if (sg.kind === 'gradient' && sg.c0 !== sg.c1) {
+                    var gid = uid + '-s' + i;
+                    var lg = el('linearGradient', {
+                        id: gid, gradientUnits: 'userSpaceOnUse', x1: xOf(sg.start), x2: xOf(sg.end), y1: 0, y2: 0
+                    }, defs);
+                    el('stop', { offset: 0, 'stop-color': sg.c0 }, lg);
+                    el('stop', { offset: 1, 'stop-color': sg.c1 }, lg);
+                    fill = 'url(#' + gid + ')';
+                }
+                el('rect', { x: xa, y: barTop, width: Math.max(xb - xa, 0.5), height: barH, fill: fill }, blocks);
+                if (showLabels && sg.label && sg.c0 === sg.c1) {
                     var tw = String(sg.label).length * fs * 0.6 + 8;
                     if (xb - xa > tw && barH >= fs + 2) {
                         text(String(sg.label), {
@@ -824,8 +928,19 @@
                 for (i = 0; i < legend.entries.length; i++) {
                     var en = legend.entries[i];
                     var ey = ly + en.row * rowH;
-                    el('rect', { x: padX + en.x, y: ey + 1, width: fs, height: fs, fill: en.color }, legG);
-                    text(String(en.label), { x: padX + en.x + fs + 4, y: ey + fs }, legG);
+                    if (en.gradient) {
+                        var lgid = uid + '-leg';
+                        var lgr = el('linearGradient', { id: lgid, x1: 0, x2: 1, y1: 0, y2: 0 }, defs);
+                        el('stop', { offset: 0, 'stop-color': gradientColor(settings, settings.gradMin) }, lgr);
+                        el('stop', { offset: 1, 'stop-color': gradientColor(settings, settings.gradMax) }, lgr);
+                        var mw = en.minText.length * fs * 0.6;
+                        text(en.minText, { x: padX + en.x, y: ey + fs }, legG);
+                        el('rect', { x: padX + en.x + mw + 6, y: ey + 1, width: en.barW, height: fs, fill: 'url(#' + lgid + ')' }, legG);
+                        text(en.maxText, { x: padX + en.x + mw + 6 + en.barW + 6, y: ey + fs }, legG);
+                    } else {
+                        el('rect', { x: padX + en.x, y: ey + 1, width: fs, height: fs, fill: en.color }, legG);
+                        text(String(en.label), { x: padX + en.x + fs + 4, y: ey + fs }, legG);
+                    }
                 }
             }
 
@@ -896,8 +1011,13 @@
                 addTipLine('', String(st.label), null, true);
             }
             if (seg) {
-                addTipLine('', seg.label, seg.color, true);
-                if (seg.kind !== 'nodata' && seg.text !== '' && seg.text !== seg.label) {
+                if (seg.kind === 'gradient') {
+                    var gv = segmentValueAt(seg, t);
+                    addTipLine('', fmtNum(gv), gradientColor(readSettings(cfg()), gv), true);
+                } else {
+                    addTipLine('', seg.label, seg.color, true);
+                }
+                if (seg.kind !== 'nodata' && seg.kind !== 'gradient' && seg.text !== '' && seg.text !== seg.label) {
                     addTipLine('Value: ', seg.text, null, false);
                 }
                 addTipLine('From: ', fmtDateTime(seg.start, utc), null, false);
@@ -1204,6 +1324,12 @@
                 Width: 480,
                 FormatType: null,
                 Intervals: 1000,
+                ColorMode: 'rules',
+                GradientLowColor: '#2f6fdb',
+                GradientHighColor: '#e0332b',
+                GradientMin: 0,
+                GradientMax: 100,
+                GradientSmooth: true,
                 Rules: [
                     { Type: 'equals', Value: 'True', Min: null, Max: null, Color: '#2e9e44', Label: 'True' },
                     { Type: 'equals', Value: 'False', Min: null, Max: null, Color: '#d03b3b', Label: 'False' }

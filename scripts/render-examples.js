@@ -51,6 +51,11 @@ var scenes = [
             { Type: 'equals', Value: 'Hold', Color: '#e0c030', Label: 'Hold' }, { Type: 'equals', Value: 'Cooling', Color: '#3b82d0', Label: 'Cooling' }],
         ShowBlockLabels: true
     }, modes, 760, 70],
+    ['Reactor temperature (gradient, 0 - 120)', {
+        ColorMode: 'gradient', GradientLowColor: '#2f6fdb', GradientHighColor: '#e0332b', GradientMin: 0, GradientMax: 120,
+        ShowLegend: true
+    }, [{ Time: iso(-60), Value: '18' }, { Time: iso(100), Value: '47' }, { Time: iso(250), Value: '86' }, { Time: iso(380), Value: '121' },
+        { Time: iso(520), Value: '118' }, { Time: iso(700), Value: '64' }, { Time: iso(1000), Value: '22' }], 760, 96],
     ['Temperature bands (numeric ranges)', {
         Rules: [{ Type: 'range', Min: null, Max: 40, Color: '#3b82d0', Label: '< 40' }, { Type: 'range', Min: 40, Max: 100, Color: '#2e9e44', Label: '40 - 100' },
             { Type: 'range', Min: 100, Max: null, Color: '#d03b3b', Label: '\u2265 100' }],

@@ -30,7 +30,9 @@
         <select id="scenario">
             <option value="bool">Boolean running (carry-in)</option>
             <option value="modes">Digital states (4 modes)</option>
-            <option value="numeric">Numeric ranges</option>
+            <option value="numeric">Numeric ranges (bands)</option>
+            <option value="gradient">Gradient (temperature, smooth)</option>
+            <option value="gradientstep">Gradient (step hold)</option>
             <option value="bad">Bad data and system states</option>
             <option value="noevents">No events in range</option>
             <option value="sparse">First event after range start (no carry-in)</option>
@@ -98,6 +100,20 @@ window.PIVisualization = {
                 { Type: 'equals', Value: 'Cooling', Min: null, Max: null, Color: '#3b82d0', Label: 'Cooling' }];
             return [[-30, 'Idle'], [120, 'Heating'], [300, 'Hold'], [610, 'Cooling'], [900, 'Idle'], [1100, 'Heating']];
         },
+        gradient: function () {
+            cfg.ColorMode = 'gradient';
+            cfg.GradientLowColor = '#2f6fdb';
+            cfg.GradientHighColor = '#e0332b';
+            cfg.GradientMin = 0;
+            cfg.GradientMax = 120;
+            cfg.GradientSmooth = true;
+            return [[-60, '18'], [100, '47'], [250, '86'], [380, '121'], [520, '118'], [700, '64'], [1000, '22'], [1300, 'Bad Input'], [1340, '30']];
+        },
+        gradientstep: function () {
+            scenarios.gradient();
+            cfg.GradientSmooth = false;
+            return [[-60, '18'], [100, '47'], [250, '86'], [380, '121'], [520, '118'], [700, '64'], [1000, '22'], [1300, 'Bad Input'], [1340, '30']];
+        },
         numeric: function () {
             cfg.Rules = [
                 { Type: 'range', Min: null, Max: 40, Color: '#3b82d0', Label: '< 40' },
@@ -122,6 +138,7 @@ window.PIVisualization = {
 
     function push() {
         var name = document.getElementById('scenario').value;
+        cfg.ColorMode = 'rules';
         var rows = scenarios[name]();
         var values = rows.map(function (r) {
             var o = { Time: at(Number(r[0])), Value: r[1] };

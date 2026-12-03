@@ -39,6 +39,15 @@ onResize       -> render
 ```
 
 Everything that decides colours and blocks is a pure function exposed as `definition.core` for tests.
+
+### Colour modes
+
+`readSettings` reads `ColorMode` (`rules` or `gradient`). In gradient mode `classify` produces `gradient` events carrying
+the numeric value instead of matching rules, and `buildSegments` produces blocks with start and end values (`v0`, `v1`) and
+colours (`c0`, `c1`). With `GradientSmooth` on, `v0`/`v1` interpolate linearly between an event and the next one, using the
+carried-in event's own timestamp so the left edge gets the interpolated value; `render()` draws such blocks with an SVG
+`linearGradient` in user-space coordinates spanning the block. The gradient limits are plain config values set in the
+format pane. No PI Web API calls are made, so the symbol stays within the documented data shapes and needs no gateway.
 Everything else lives inside `init`, so each symbol instance has its own state. The tooltip element is
 attached to `document.body` so the symbol bounds never clip it, and removed in `onDestroy`.
 
@@ -85,6 +94,7 @@ npm test
 
 - `test/es5-check.js` - parses the symbol as ES5.
 - `test/core.test.js` - state engine (carry-in, ranges, bad data, merging, ticks, formatting), run against a stand-in `PIVisualization`.
+- `test/gradient.test.js` - gradient colour mapping, interpolation, classification and rendering (core and jsdom).
 - `test/dom.test.js` - the real symbol in jsdom: rendering, config changes, legend/gridlines/labels, hover, pin, drag zoom, wheel, reset, debug log, malformed payloads, destroy.
 - `test/harness.html` - open in a browser for interactive testing with mock data and resizing.
 - `scripts/render-examples.js` - regenerates `docs/images/examples.svg`.
